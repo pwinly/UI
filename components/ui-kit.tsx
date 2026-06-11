@@ -8,9 +8,38 @@ import {
   useState,
   type ButtonHTMLAttributes,
 } from "react"
-import { Check, X } from "lucide-react"
+import { Check, X, Circle, CircleDot, CheckCircle2 } from "lucide-react"
 import { useApp } from "./app-context"
 import { STATUS_META, type ProjectStatus } from "@/lib/data"
+
+/* ---------- Status dot (shared across all views) ---------- */
+export function StatusDot({
+  status,
+  size = 14,
+}: {
+  status: ProjectStatus
+  size?: number
+}) {
+  const { color } = STATUS_META[status]
+  const style = { width: size, height: size, color }
+
+  if (status === "Preparing")
+    return <Circle style={style} strokeWidth={2.5} aria-hidden />
+  if (status === "In Review")
+    return <CircleDot style={style} strokeWidth={2.5} aria-hidden />
+  if (status === "Submitted")
+    return (
+      <CheckCircle2 style={style} fill={color} stroke="#ffffff" aria-hidden />
+    )
+  // Writing, Won, Lost, Archived — solid filled circle
+  return (
+    <span
+      className="inline-block shrink-0 rounded-full"
+      style={{ width: size, height: size, backgroundColor: color }}
+      aria-hidden
+    />
+  )
+}
 
 /* ---------- Button ---------- */
 type BtnVariant = "primary" | "outline" | "ghost" | "danger"
@@ -143,10 +172,7 @@ export function StatusBadge({ status }: { status: ProjectStatus }) {
   const meta = STATUS_META[status]
   return (
     <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
-      <span
-        className="h-2 w-2 rounded-full"
-        style={{ backgroundColor: meta.color }}
-      />
+      <StatusDot status={status} size={12} />
       {meta.label}
     </span>
   )

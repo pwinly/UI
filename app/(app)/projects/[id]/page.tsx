@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useApp } from "@/components/app-context"
-import { Avatar, Button, useClickOutside } from "@/components/ui-kit"
+import { Avatar, Button, useClickOutside, StatusDot } from "@/components/ui-kit"
 import { WorkspaceTabsLocal } from "@/components/project-tabs"
 import { MembersModal } from "@/components/members-modal"
 import { PROJECTS, STATUS_META, type ProjectStatus } from "@/lib/data"
@@ -131,10 +131,7 @@ export default function ProjectDetailPage({
                   onClick={() => setStatusOpen((o) => !o)}
                   className="flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-[13px] font-medium transition-fast hover:bg-muted"
                 >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: STATUS_META[status].color }}
-                  />
+                  <StatusDot status={status} size={13} />
                   {status}
                   <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                 </button>
@@ -150,10 +147,7 @@ export default function ProjectDetailPage({
                         }}
                         className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] transition-fast hover:bg-muted"
                       >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: STATUS_META[s].color }}
-                        />
+                        <StatusDot status={s} size={13} />
                         {s}
                       </button>
                     ))}

@@ -23,13 +23,18 @@ import {
 
 /* ---------- Column header icon ---------- */
 function ColumnIcon({ id, color }: { id: KanbanColumnId; color: string }) {
+  // Submitted — solid filled circle with white check
   if (id === "Submitted")
     return <CheckCircle2 className="h-4 w-4" style={{ color }} fill={color} stroke="#ffffff" />
+  // Won — solid filled circle
   if (id === "Won")
     return <span className="h-3 w-3 rounded-full" style={{ backgroundColor: color }} />
-  if (id === "Formal Review") return <CircleDot className="h-4 w-4" style={{ color }} />
-  if (id === "Writing") return <CircleDot className="h-4 w-4" style={{ color }} />
-  return <Circle className="h-4 w-4" style={{ color }} strokeWidth={2} />
+  // Formal Review (In Review) — outlined ring with inner dot
+  if (id === "Formal Review") return <CircleDot className="h-4 w-4" style={{ color }} strokeWidth={2.5} />
+  // Writing — circle with inner dot
+  if (id === "Writing") return <CircleDot className="h-4 w-4" style={{ color }} strokeWidth={2.5} />
+  // Preparing — hollow outlined circle
+  return <Circle className="h-4 w-4" style={{ color }} strokeWidth={2.5} />
 }
 
 /* ---------- Avatar stack ---------- */
@@ -60,8 +65,23 @@ function AvatarStack({
 }
 
 /* ---------- Project card ---------- */
-function BoardCard({ project }: { project: KanbanProject }) {
-  const router = useRouter()
+function BoardCard({
+  project,
+  onDragStart,
+  onDragEnter,
+  onDrop,
+  onDragEnd,
+  dragging,
+  dropTarget,
+}: {
+  project: KanbanProject
+  onDragStart: () => void
+  onDragEnter: () => void
+  onDrop: () => void
+  onDragEnd: () => void
+  dragging: boolean
+  dropTarget: boolean
+}) {  const router = useRouter()
   const { toast, addRecent } = useApp()
   const [menu, setMenu] = useState(false)
   const ref = useClickOutside<HTMLDivElement>(() => setMenu(false), menu)
@@ -75,8 +95,28 @@ function BoardCard({ project }: { project: KanbanProject }) {
 
   return (
     <div
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move"
+        onDragStart()
+      }}
+      onDragEnter={(e) => {
+        e.preventDefault()
+        onDragEnter()
+      }}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        onDrop()
+      }}
+      onDragEnd={onDragEnd}
       onClick={open}
-      className="group cursor-pointer rounded-lg border border-border bg-card transition-fast hover:border-primary/40 hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.08)]"
+      className={cn(
+        "group cursor-pointer rounded-lg border border-border bg-card transition-fast hover:border-primary/40 hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.08)]",
+        dragging && "opacity-40",
+        dropTarget && "border-primary ring-2 ring-primary/30",
+      )}
     >
       <div className="p-3.5">
         <h3 className="line-clamp-2 text-[13px] font-semibold leading-snug text-foreground">
@@ -183,20 +223,96 @@ function ColumnMenu({ name }: { name: string }) {
 
 export function ProjectsBoard({
   projects,
+  onChange,
+  query = "",
   onNew,
 }: {
   projects: KanbanProject[]
+  onChange: (next: KanbanProject[]) => void
+  query?: string
   onNew: () => void
 }) {
+  const { toast } = useApp()
+  // id of the card currently being dragged
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  // id of the card we are hovering over as a drop target
+  const [overId, setOverId] = useState<string | null>(null)
+  // id of the column we are hovering over (for empty-column / end-of-column drops)
+  const [overColumn, setOverColumn] = useState<KanbanColumnId | null>(null)
+
+  const matchesQuery = (p: KanbanProject) =>
+    p.name.toLowerCase().includes(query.toLowerCase())
+
+  const reset = () => {
+    setDraggingId(null)
+    setOverId(null)
+    setOverColumn(null)
+  }
+
+  /* Drop dragged card directly before the target card. Handles both
+     horizontal (status change) and vertical (priority reorder) moves. */
+  const dropOnCard = (targetId: string) => {
+    if (!draggingId || draggingId === targetId) return reset()
+    const dragged = projects.find((p) => p.id === draggingId)
+    const target = projects.find((p) => p.id === targetId)
+    if (!dragged || !target) return reset()
+
+    const next = projects.filter((p) => p.id !== draggingId)
+    const insertAt = next.findIndex((p) => p.id === targetId)
+    const moved = { ...dragged, column: target.column }
+    next.splice(insertAt, 0, moved)
+    onChange(next)
+    if (dragged.column !== target.column) {
+      const col = KANBAN_COLUMNS.find((c) => c.id === target.column)
+      toast(`${dragged.name} → ${col?.status ?? target.column}`)
+    } else {
+      toast(`Reordered: ${dragged.name}`)
+    }
+    reset()
+  }
+
+  /* Drop onto a column (append to the end / move into an empty column). */
+  const dropOnColumn = (columnId: KanbanColumnId) => {
+    if (!draggingId) return reset()
+    const dragged = projects.find((p) => p.id === draggingId)
+    if (!dragged) return reset()
+    if (overId) return // a card target already handled the drop
+
+    const next = projects.filter((p) => p.id !== draggingId)
+    const moved = { ...dragged, column: columnId }
+    // insert after the last card belonging to this column
+    let lastIdx = -1
+    next.forEach((p, i) => {
+      if (p.column === columnId) lastIdx = i
+    })
+    next.splice(lastIdx + 1, 0, moved)
+    onChange(next)
+    if (dragged.column !== columnId) {
+      const col = KANBAN_COLUMNS.find((c) => c.id === columnId)
+      toast(`${dragged.name} → ${col?.status ?? columnId}`)
+    }
+    reset()
+  }
+
   return (
     <div className="-mx-6 overflow-x-auto px-6 pb-4 scrollbar-thin">
       <div className="flex min-w-max gap-4">
         {KANBAN_COLUMNS.map((col) => {
           const items = projects.filter((p) => p.column === col.id)
+          const visible = items.filter(matchesQuery)
           return (
             <div
               key={col.id}
-              className="flex w-[264px] shrink-0 flex-col rounded-xl bg-secondary"
+              onDragEnter={() => {
+                setOverColumn(col.id)
+                setOverId(null)
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => dropOnColumn(col.id)}
+              className={cn(
+                "flex w-[264px] shrink-0 flex-col rounded-xl bg-secondary transition-fast",
+                overColumn === col.id && draggingId && "ring-2 ring-primary/30",
+              )}
             >
               <div className="flex items-center justify-between px-3 py-3">
                 <div className="flex items-center gap-2">
@@ -205,14 +321,26 @@ export function ProjectsBoard({
                     {col.id}
                   </span>
                   <span className="text-[12px] font-medium text-muted-foreground">
-                    {items.length}
+                    {visible.length}
                   </span>
                 </div>
                 <ColumnMenu name={col.id} />
               </div>
               <div className="flex flex-col gap-2.5 px-2.5 pb-2.5">
-                {items.map((p) => (
-                  <BoardCard key={p.id} project={p} />
+                {visible.map((p) => (
+                  <BoardCard
+                    key={p.id}
+                    project={p}
+                    dragging={draggingId === p.id}
+                    dropTarget={overId === p.id && draggingId !== p.id}
+                    onDragStart={() => setDraggingId(p.id)}
+                    onDragEnter={() => {
+                      setOverId(p.id)
+                      setOverColumn(col.id)
+                    }}
+                    onDrop={() => dropOnCard(p.id)}
+                    onDragEnd={reset}
+                  />
                 ))}
                 <button
                   onClick={onNew}

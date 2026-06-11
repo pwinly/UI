@@ -8,9 +8,14 @@ import { NewCard, cardGrid } from "@/components/document-card"
 import { ProjectCard } from "@/components/project-card"
 import { ProjectsBoard } from "@/components/projects-board"
 import { CreateProjectModal } from "@/components/create-project-modal"
-import { Button, Tooltip } from "@/components/ui-kit"
+import { Button, Tooltip, StatusDot } from "@/components/ui-kit"
 import { cn } from "@/lib/utils"
-import { PROJECTS, KANBAN_PROJECTS, type Project } from "@/lib/data"
+import {
+  KANBAN_PROJECTS,
+  statusForColumn,
+  type KanbanProject,
+  type Project,
+} from "@/lib/data"
 import { Search, Rows3, LayoutGrid, Kanban, Plus } from "lucide-react"
 
 type View = "list" | "grid" | "board"
@@ -18,12 +23,13 @@ type View = "list" | "grid" | "board"
 export default function ProjectsPage() {
   const { toast, addRecent } = useApp()
   const router = useRouter()
-  const [projects, setProjects] = useState<Project[]>(PROJECTS)
+  // Single source of truth — the same projects power List, Grid and Kanban views.
+  const [projects, setProjects] = useState<KanbanProject[]>(KANBAN_PROJECTS)
   const [modalOpen, setModalOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [view, setView] = useState<View>("board")
 
-  const filtered = useMemo(
+  const matches = useMemo(
     () =>
       projects.filter((p) =>
         p.name.toLowerCase().includes(query.toLowerCase()),
@@ -31,12 +37,16 @@ export default function ProjectsPage() {
     [projects, query],
   )
 
-  const boardProjects = useMemo(
+  // Derive the flat Project shape (with a resolved status) for List & Grid views.
+  const filtered: Project[] = useMemo(
     () =>
-      KANBAN_PROJECTS.filter((p) =>
-        p.name.toLowerCase().includes(query.toLowerCase()),
-      ),
-    [query],
+      matches.map((p) => ({
+        id: p.id,
+        name: p.name,
+        private: true,
+        status: statusForColumn(p.column),
+      })),
+    [matches],
   )
 
   const viewOptions = [
@@ -47,7 +57,12 @@ export default function ProjectsPage() {
 
   const create = (name: string) => {
     const id = `p-new-${Date.now()}`
-    const project: Project = { id, name, private: true, status: "Preparing" }
+    const project: KanbanProject = {
+      id,
+      name,
+      column: "Preparing",
+      owners: ["SH"],
+    }
     setProjects((p) => [project, ...p])
     setModalOpen(false)
     toast(`Created project: ${name}`)
@@ -85,9 +100,10 @@ export default function ProjectsPage() {
                         className={cn(
                           "flex h-8 w-8 items-center justify-center rounded-md transition-fast",
                           active
-                            ? "bg-card text-foreground shadow-sm"
+                            ? "bg-card text-[#0a0a0a] shadow-sm"
                             : "text-muted-foreground hover:text-foreground",
                         )}
+                        style={active ? { color: "#0a0a0a", backgroundColor: "#BFFF0A" } : undefined}
                       >
                         <opt.icon className="h-[18px] w-[18px]" />
                       </button>
@@ -103,7 +119,12 @@ export default function ProjectsPage() {
         />
         {view === "board" ? (
           <div className="mt-6">
-            <ProjectsBoard projects={boardProjects} onNew={() => setModalOpen(true)} />
+            <ProjectsBoard
+              projects={projects}
+              onChange={setProjects}
+              query={query}
+              onNew={() => setModalOpen(true)}
+            />
           </div>
         ) : view === "grid" ? (
           <div className={`${cardGrid} mt-6`}>
@@ -127,7 +148,10 @@ export default function ProjectsPage() {
                 )}
               >
                 <span className="text-[14px] font-medium text-foreground">{p.name}</span>
-                <span className="text-[13px] text-muted-foreground">{p.status}</span>
+                <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                  <StatusDot status={p.status} size={12} />
+                  {p.status}
+                </span>
               </button>
             ))}
           </div>

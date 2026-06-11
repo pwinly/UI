@@ -112,12 +112,16 @@ export type KanbanProject = {
   reviewers?: string[]
 }
 
-export const KANBAN_COLUMNS: { id: KanbanColumnId; status: ProjectStatus }[] = [
-  { id: "Preparing", status: "Preparing" },
-  { id: "Writing", status: "Writing" },
-  { id: "Formal Review", status: "In Review" },
-  { id: "Submitted", status: "Submitted" },
-  { id: "Won", status: "Won" },
+export const KANBAN_COLUMNS: {
+  id: KanbanColumnId
+  status: ProjectStatus
+  color: string
+}[] = [
+  { id: "Preparing", status: "Preparing", color: "#3B82F6" },
+  { id: "Writing", status: "Writing", color: "#7C3AED" },
+  { id: "Formal Review", status: "In Review", color: "#D946EF" },
+  { id: "Submitted", status: "Submitted", color: "#10B981" },
+  { id: "Won", status: "Won", color: "#EC4899" },
 ]
 
 export const KANBAN_PROJECTS: KanbanProject[] = [
