@@ -23,17 +23,46 @@ import {
 
 /* ---------- Column header icon ---------- */
 function ColumnIcon({ id, color }: { id: KanbanColumnId; color: string }) {
-  // Submitted — solid filled circle with white check
+  // Submitted — solid filled green circle with a white check
   if (id === "Submitted")
-    return <CheckCircle2 className="h-4 w-4" style={{ color }} fill={color} stroke="#ffffff" />
-  // Won — solid filled circle
+    return (
+      <CheckCircle2
+        className="h-4 w-4"
+        style={{ color }}
+        fill={color}
+        stroke="#ffffff"
+        strokeWidth={2.5}
+      />
+    )
+  // Won — solid filled pink/magenta circle with a white check symbol inside
   if (id === "Won")
-    return <span className="h-3 w-3 rounded-full" style={{ backgroundColor: color }} />
-  // Formal Review (In Review) — outlined ring with inner dot
-  if (id === "Formal Review") return <CircleDot className="h-4 w-4" style={{ color }} strokeWidth={2.5} />
-  // Writing — circle with inner dot
-  if (id === "Writing") return <CircleDot className="h-4 w-4" style={{ color }} strokeWidth={2.5} />
-  // Preparing — hollow outlined circle
+    return (
+      <CheckCircle2
+        className="h-4 w-4"
+        style={{ color }}
+        fill={color}
+        stroke="#ffffff"
+        strokeWidth={2.5}
+      />
+    )
+  // Formal Review (In Review) — magenta outlined ring with a smaller inner circle (ring within a ring)
+  if (id === "Formal Review")
+    return <CircleDot className="h-4 w-4" style={{ color }} strokeWidth={2.5} />
+  // Writing — outlined circle with a partially filled (half) interior
+  if (id === "Writing")
+    return (
+      <span
+        className="relative inline-flex h-3.5 w-3.5 items-center justify-center overflow-hidden rounded-full border-2"
+        style={{ borderColor: color }}
+        aria-hidden
+      >
+        <span
+          className="absolute bottom-0 left-0 right-0 h-1/2"
+          style={{ backgroundColor: color }}
+        />
+      </span>
+    )
+  // Preparing — hollow/empty circle with a blue outline only, no fill
   return <Circle className="h-4 w-4" style={{ color }} strokeWidth={2.5} />
 }
 
@@ -113,8 +142,13 @@ function BoardCard({
       onDragEnd={onDragEnd}
       onClick={open}
       className={cn(
-        "group cursor-pointer rounded-lg border border-border bg-card transition-fast hover:border-primary/40 hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.08)]",
-        dragging && "opacity-40",
+        "group cursor-pointer rounded-lg border border-border bg-card transition-all duration-150",
+        // Resting 3D lift — subtle elevation off the board background
+        "shadow-[0_1px_2px_rgba(0,0,0,0.06),0_3px_6px_-2px_rgba(0,0,0,0.12)]",
+        "hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_4px_10px_-2px_rgba(0,0,0,0.18)]",
+        // Pronounced 3D lift while being dragged in any direction
+        dragging &&
+          "-translate-y-1 rotate-2 scale-[1.03] border-primary/60 opacity-90 shadow-[0_18px_40px_-8px_rgba(0,0,0,0.45)]",
         dropTarget && "border-primary ring-2 ring-primary/30",
       )}
     >
@@ -296,7 +330,7 @@ export function ProjectsBoard({
 
   return (
     <div className="-mx-6 overflow-x-auto px-6 pb-4 scrollbar-thin">
-      <div className="flex min-w-max gap-4">
+      <div className="flex w-full gap-4">
         {KANBAN_COLUMNS.map((col) => {
           const items = projects.filter((p) => p.column === col.id)
           const visible = items.filter(matchesQuery)
@@ -310,7 +344,7 @@ export function ProjectsBoard({
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => dropOnColumn(col.id)}
               className={cn(
-                "flex w-[264px] shrink-0 flex-col rounded-xl bg-secondary transition-fast",
+                "flex min-w-0 flex-1 flex-col rounded-xl bg-secondary transition-fast",
                 overColumn === col.id && draggingId && "ring-2 ring-primary/30",
               )}
             >
